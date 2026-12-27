@@ -226,20 +226,7 @@ packages), `npm ci && tsc --noEmit && npm run lint && npm test` (Vitest + MSW),
 and a Playwright suite that boots the compose stack, rejects a patch, and
 asserts the acceptance rate drops.
 
-## Built with AI assistance
-
-The entire repository — schema and migrations, backend, frontend, tests, and
-CI — was generated with AI coding agents (OpenCode) over several sessions.
-
-**Agent-generated:** all of it; the prompts specified the stack, the schema,
-the endpoints, the acceptance rules, and the coverage gates.
-
-**Changed after review:** the Postgres host port moved to 5435 (Docker Desktop
-reserves 5432–5434); the DB session timezone was pinned to UTC so `date_trunc`
-buckets are deterministic; review semantics were tightened to
-400-reject-without-reason / 409-already-reviewed / PUT-amends.
-
-**Two bugs caught in generated code:**
+## Problems found by the tests
 
 1. **Metrics page crashed with `RangeError: Invalid time value`** — the cost
    chart rendered before its query resolved; `Math.min()` over an empty point

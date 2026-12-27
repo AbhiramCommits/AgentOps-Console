@@ -15,8 +15,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,8 +53,15 @@ class MetricsIntegrationTest {
     @Autowired
     private MetricsService metricsService;
 
+    // The queries only cover the last 90 days, so the fixture moves with the clock:
+    // day 3 is the Monday eight weeks before the current week.
+    private static final OffsetDateTime DAY_3 = OffsetDateTime.now(ZoneOffset.UTC)
+            .truncatedTo(ChronoUnit.DAYS)
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            .minusWeeks(8);
+
     private static OffsetDateTime utc(int day, int hour) {
-        return OffsetDateTime.of(2026, 8, day, hour, 0, 0, 0, ZoneOffset.UTC);
+        return DAY_3.plusDays(day - 3L).plusHours(hour);
     }
 
     @BeforeEach
@@ -136,8 +146,8 @@ class MetricsIntegrationTest {
     @Test
     void acceptanceWeekBucketsStartOnMonday() {
         List<AcceptanceBucketResponse> rows = fixtureAcceptance(BucketGranularity.WEEK);
-        // Verdicts fall into the weeks starting 2026-08-03, 08-10, 08-24 and 08-31
-        // (all Mondays); the empty week of 08-17 produces no bucket.
+        // Verdicts fall into the weeks starting on days 3, 10, 24 and 31 (all Mondays);
+        // the empty week of day 17 produces no bucket.
         assertThat(rows).hasSize(4);
         assertThat(rows.get(0).bucketStart()).isEqualTo(utc(3, 0));
         assertThat(rows.get(1).bucketStart()).isEqualTo(utc(10, 0));
@@ -149,7 +159,7 @@ class MetricsIntegrationTest {
     @Test
     void costLatencyPercentilesAreCorrect() {
         List<CostLatencyBucketResponse> rows = fixtureCostLatency(BucketGranularity.DAY);
-        // Patches on Aug 3 (1000, 2000) and Aug 7 (3000, 4000).
+        // Patches on day 3 (1000, 2000) and day 7 (3000, 4000).
         assertThat(rows).hasSize(2);
 
         // p50 of [1000, 2000] = 1500; p95 = 1000 + 0.95 * 1000 = 1950.
@@ -169,7 +179,7 @@ class MetricsIntegrationTest {
     @Test
     void costLatencyWeekBucketAggregatesAllPatches() {
         List<CostLatencyBucketResponse> rows = fixtureCostLatency(BucketGranularity.WEEK);
-        // Both days fall inside the week starting 2026-08-03 (a Monday), so one
+        // Both days fall inside the week starting on day 3 (a Monday), so one
         // bucket holds all four patches: p50 of [1000..4000] = 2500, p95 = 3850.
         assertThat(rows).hasSize(1);
         CostLatencyBucketResponse bucket = rows.get(0);
